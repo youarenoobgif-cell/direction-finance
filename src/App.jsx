@@ -1049,7 +1049,7 @@ export default function App() {
    if (hasSupabase && !exceeded500MBThreshold) {
       const nextRevision = (cloudRevisionRef.current || 1) + 1;
       cloudRevisionRef.current = nextRevision;
-      fetch(`${cloudConfigObj.url}/rest/v1/direction_state?on_conflict=id`, {
+      fetch(`${cloudConfigObj.url}/rest/v1/direction_state`, {
         method: 'POST',
         headers: buildSupabaseHeaders(cloudConfigObj.anonKey, {
           Prefer: 'resolution=merge-duplicates,return=representation'
