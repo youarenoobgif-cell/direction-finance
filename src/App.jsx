@@ -2176,7 +2176,7 @@ if (hasGSheet) await pullFromGoogleSheets(false);
       if (apiKey) {
         const systemContext = `You are Log Pose AI, a friendly One Piece-themed financial navigator for an Indian student moving to Australia. Live user summary: Name=${activeProfile?.name}, BankTotalINR=${portfolioSummary.bankTotalINR.toFixed(0)}, CCDebtINR=${portfolioSummary.ccDebtINR.toFixed(0)}, LoanOSINR=${loanAnalysis.currentOSINR.toFixed(0)}, MonthlyNetSurplusAUD=${loanAnalysis.surplusAUD.toFixed(0)}, FX_AUD_INR=${fxRates.AUD}. Keep answers concise, encouraging, and practical.`;
         const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
           {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
