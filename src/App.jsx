@@ -152,23 +152,12 @@ const DEFAULT_FEATURE_PERMISSIONS = {
 // ============================================================================
 // PURE HELPER FUNCTIONS
 // ============================================================================
-function safeReadJSON(key, fallback) {
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return fallback;
-    const parsed = JSON.parse(raw);
-    return parsed ?? fallback;
-  } catch {
-    return fallback;
-  }
+function safeReadJSON(_key, fallback) {
+  return fallback;
 }
 
-function safeWriteJSON(key, value) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Ignore storage quota errors gracefully
-  }
+function safeWriteJSON(_key, _value) {
+  // Pure cloud persistence mode: localStorage disabled
 }
 
 function normalizeUsername(raw, fallbackEmail = '') {
@@ -1058,23 +1047,26 @@ if (hasGSheet) await pullFromGoogleSheets(false);
         .catch(() => setGsheetStatus('error'));
     };
 
-    if (hasSupabase && !exceeded500MBThreshold && (cloudStatus === 'synced' || cloudStatus === 'connecting')) {
-  const nextRevision = (cloudRevisionRef.current || 1) + 1;
-  cloudRevisionRef.current = nextRevision;
-  fetch(`${cloudConfigObj.url}/rest/v1/direction_state`, {
-    method: 'POST',
-    headers: buildSupabaseHeaders(cloudConfigObj.anonKey, {
-      Prefer: 'resolution=merge-duplicates'
-    }),
-    body: JSON.stringify({
-      id: 'master_v1',
-      payload: fullPayload,
-      revision: nextRevision,
-      updated_at: new Date().toISOString()
-    })
-  })
+   if (hasSupabase && !exceeded500MBThreshold) {
+      const nextRevision = (cloudRevisionRef.current || 1) + 1;
+      cloudRevisionRef.current = nextRevision;
+      fetch(`${cloudConfigObj.url}/rest/v1/direction_state?on_conflict=id`, {
+        method: 'POST',
+        headers: buildSupabaseHeaders(cloudConfigObj.anonKey, {
+          Prefer: 'resolution=merge-duplicates,return=representation'
+        }),
+        body: JSON.stringify({
+          id: 'master_v1',
+          payload: fullPayload,
+          revision: nextRevision,
+          updated_at: new Date().toISOString()
+        })
+      })
         .then((res) => {
-          if (!res.ok) {
+          if (res.ok) {
+            setFailoverActive(false);
+            setCloudStatus('synced');
+          } else {
             setFailoverActive(true);
             setCloudStatus(hasGSheet ? 'failover_gsheet' : 'error');
           }
@@ -1778,12 +1770,13 @@ if (hasGSheet) await pullFromGoogleSheets(false);
       }
     };
 
+    lastLocalMutationAtRef.current = Date.now();
     setRegistry((prev) => ({
       ...prev,
       [email]: newRecord
     }));
-    window.name = wixEmail;
-      setSessionEmail(wixEmail);
+    window.name = email;
+    setSessionEmail(email);
       setPendingOnboardingUser(null);
     setActiveTab('dashboard');
     triggerToast('Cabin created & synced with your real financial details!', 'success');
