@@ -585,7 +585,9 @@ export default function App() {
   const [registry, setRegistry] = useState(() => ensureRegistryInitialized());
   const [sessionEmail, setSessionEmail] = useState(() => {
     const saved = safeReadJSON(STORAGE_KEYS.SESSION, null);
-    return saved?.email ? String(saved.email).toLowerCase() : null;
+    if (saved?.email) return String(saved.email).toLowerCase();
+    if (window.name && window.name.includes('@')) return String(window.name).trim().toLowerCase();
+    return null;
   });
 
   const [fxRates, setFxRates] = useState(() => safeReadJSON(STORAGE_KEYS.FX_RATES, DEFAULT_FX_RATES));
@@ -614,8 +616,6 @@ export default function App() {
   const hasHydratedCloudRef = useRef(false);
   const cloudRevisionRef = useRef(0);
   const lastLocalMutationAtRef = useRef(0);
-const hasHydratedCloudRef = useRef(false);
-  const cloudRevisionRef = useRef(0);
   const [studioConfig, setStudioConfig] = useState(() => {
     const saved = safeReadJSON(STORAGE_KEYS.STUDIO, null);
     return {
@@ -1782,9 +1782,9 @@ if (hasGSheet) await pullFromGoogleSheets(false);
       ...prev,
       [email]: newRecord
     }));
-    setSessionEmail(email);
-    setDisplayCurrency(obForm.preferredCurrency || 'AUD');
-    setPendingOnboardingUser(null);
+    window.name = wixEmail;
+      setSessionEmail(wixEmail);
+      setPendingOnboardingUser(null);
     setActiveTab('dashboard');
     triggerToast('Cabin created & synced with your real financial details!', 'success');
   };
@@ -2902,6 +2902,7 @@ if (hasGSheet) await pullFromGoogleSheets(false);
             <button
               type="button"
               onClick={() => {
+                window.name = '';
                 setSessionEmail(null);
                 setSelectedVaultAccountId(null);
                 setSelectedPeerEmail(null);
