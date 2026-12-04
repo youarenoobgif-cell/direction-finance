@@ -611,6 +611,9 @@ export default function App() {
   const [supabaseUrlInput, setSupabaseUrlInput] = useState('');
   const [supabaseKeyInput, setSupabaseKeyInput] = useState('');
   const suppressCloudPushRef = useRef(false);
+  const hasHydratedCloudRef = useRef(false);
+  const cloudRevisionRef = useRef(0);
+  const lastLocalMutationAtRef = useRef(0);
 const hasHydratedCloudRef = useRef(false);
   const cloudRevisionRef = useRef(0);
   const [studioConfig, setStudioConfig] = useState(() => {
@@ -901,6 +904,8 @@ const hasHydratedCloudRef = useRef(false);
     }
 
     async function pullFromCloud(isInitial = false) {
+      if (!isInitial && Date.now() - lastLocalMutationAtRef.current < 15000) return;
+      hasHydratedCloudRef.current = true;
       if (!hasSupabase) {
         const okSheet = await pullFromGoogleSheets(isInitial);
         if (!cancelled) setCloudStatus(okSheet ? 'failover_gsheet' : 'error');
@@ -1032,6 +1037,7 @@ if (hasGSheet) await pullFromGoogleSheets(false);
     }
 
     if (suppressCloudPushRef.current || !hasHydratedCloudRef.current) return;
+    lastLocalMutationAtRef.current = Date.now();
 
     const hasSupabase = Boolean(cloudConfigObj && cloudConfigObj.url && cloudConfigObj.anonKey);
     const hasGSheet = Boolean(googleSheetUrl && String(googleSheetUrl).trim().startsWith('http'));
