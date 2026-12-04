@@ -611,7 +611,8 @@ export default function App() {
   const [supabaseUrlInput, setSupabaseUrlInput] = useState('');
   const [supabaseKeyInput, setSupabaseKeyInput] = useState('');
   const suppressCloudPushRef = useRef(false);
-
+const hasHydratedCloudRef = useRef(false);
+  const cloudRevisionRef = useRef(0);
   const [studioConfig, setStudioConfig] = useState(() => {
     const saved = safeReadJSON(STORAGE_KEYS.STUDIO, null);
     return {
@@ -906,7 +907,7 @@ export default function App() {
         return;
       }
 
-      const baseUrl = `${cloudConfigObj.url}/rest/v1/direction_state?id=eq.master_v1`;
+      const baseUrl = `${cloudConfigObj.url}/rest/v1/direction_state?id=eq.master_v1&select=id,payload,revision,updated_at`;
       const headers = buildSupabaseHeaders(cloudConfigObj.anonKey, {
         Prefer: 'resolution=merge-duplicates,return=representation'
       });
@@ -928,20 +929,28 @@ export default function App() {
         if (cancelled) return;
 
         if (Array.isArray(rows) && rows.length > 0 && rows[0]?.payload) {
-          const cloudData = rows[0].payload;
-          suppressCloudPushRef.current = true;
-          if (cloudData.registry) setRegistry(cloudData.registry);
-          if (cloudData.tavernPosts) setTavernPosts(cloudData.tavernPosts);
-          if (cloudData.directChats) setDirectChats(cloudData.directChats);
-          if (cloudData.presenceMap) setPresenceMap(cloudData.presenceMap);
-          if (cloudData.userBlocks) setUserBlocks(cloudData.userBlocks);
-          if (cloudData.studioConfig) setStudioConfig(cloudData.studioConfig);
-          if (cloudData.onboardingQuestions) setOnboardingQuestions(cloudData.onboardingQuestions);
-          if (cloudData.moderationNotices) setModerationNotices(cloudData.moderationNotices);
-          if (cloudData.fxRates) setFxRates(cloudData.fxRates);
-          setTimeout(() => {
-            suppressCloudPushRef.current = false;
-          }, 150);
+  const incomingRev = Number(rows[0].revision) || 1;
+  if (isInitial || incomingRev >= cloudRevisionRef.current) {
+    cloudRevisionRef.current = incomingRev;
+    const cloudData = rows[0].payload;
+    suppressCloudPushRef.current = true;
+    if (cloudData.registry) setRegistry(cloudData.registry);
+    if (cloudData.tavernPosts) setTavernPosts(cloudData.tavernPosts);
+    if (cloudData.directChats) setDirectChats(cloudData.directChats);
+    if (cloudData.presenceMap) setPresenceMap(cloudData.presenceMap);
+    if (cloudData.userBlocks) setUserBlocks(cloudData.userBlocks);
+    if (cloudData.studioConfig) setStudioConfig(cloudData.studioConfig);
+    if (cloudData.onboardingQuestions) setOnboardingQuestions(cloudData.onboardingQuestions);
+    if (cloudData.moderationNotices) setModerationNotices(cloudData.moderationNotices);
+    if (cloudData.fxRates) setFxRates(cloudData.fxRates);
+    setTimeout(() => {
+      suppressCloudPushRef.current = false;
+      hasHydratedCloudRef.current = true;
+    }, 200);
+  } else {
+    hasHydratedCloudRef.current = true;
+  }
+}, 150);
         } else if (isInitial) {
           await fetch(`${cloudConfigObj.url}/rest/v1/direction_state`, {
             method: 'POST',
@@ -963,9 +972,9 @@ export default function App() {
             })
           });
         }
-        setCloudStatus('synced');
-        if (hasGSheet) await pullFromGoogleSheets(false);
-      } catch {
+       hasHydratedCloudRef.current = true;
+setCloudStatus('synced');
+if (hasGSheet) await pullFromGoogleSheets(false);
         if (hasGSheet) {
           setFailoverActive(true);
           const okSheet = await pullFromGoogleSheets(isInitial);
@@ -1022,7 +1031,7 @@ export default function App() {
       // Standalone mode
     }
 
-    if (suppressCloudPushRef.current) return;
+    if (suppressCloudPushRef.current || !hasHydratedCloudRef.current) return;
 
     const hasSupabase = Boolean(cloudConfigObj && cloudConfigObj.url && cloudConfigObj.anonKey);
     const hasGSheet = Boolean(googleSheetUrl && String(googleSheetUrl).trim().startsWith('http'));
@@ -1044,17 +1053,20 @@ export default function App() {
     };
 
     if (hasSupabase && !exceeded500MBThreshold && (cloudStatus === 'synced' || cloudStatus === 'connecting')) {
-      fetch(`${cloudConfigObj.url}/rest/v1/direction_state`, {
-        method: 'POST',
-        headers: buildSupabaseHeaders(cloudConfigObj.anonKey, {
-          Prefer: 'resolution=merge-duplicates'
-        }),
-        body: JSON.stringify({
-          id: 'master_v1',
-          payload: fullPayload,
-          updated_at: new Date().toISOString()
-        })
-      })
+  const nextRevision = (cloudRevisionRef.current || 1) + 1;
+  cloudRevisionRef.current = nextRevision;
+  fetch(`${cloudConfigObj.url}/rest/v1/direction_state`, {
+    method: 'POST',
+    headers: buildSupabaseHeaders(cloudConfigObj.anonKey, {
+      Prefer: 'resolution=merge-duplicates'
+    }),
+    body: JSON.stringify({
+      id: 'master_v1',
+      payload: fullPayload,
+      revision: nextRevision,
+      updated_at: new Date().toISOString()
+    })
+  })
         .then((res) => {
           if (!res.ok) {
             setFailoverActive(true);
