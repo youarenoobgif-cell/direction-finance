@@ -942,10 +942,9 @@ export default function App() {
       hasHydratedCloudRef.current = true;
     }, 200);
   } else {
-    hasHydratedCloudRef.current = true;
-  }
-}, 150);
-        } else if (isInitial) {
+              hasHydratedCloudRef.current = true;
+            }
+          } else if (isInitial) {
           await fetch(`${cloudConfigObj.url}/rest/v1/direction_state`, {
             method: 'POST',
             headers,
@@ -966,9 +965,9 @@ export default function App() {
             })
           });
         }
-       hasHydratedCloudRef.current = true;
-setCloudStatus('synced');
-if (hasGSheet) await pullFromGoogleSheets(false);
+    hasHydratedCloudRef.current = true;
+        setCloudStatus('synced');
+      } catch {
         if (hasGSheet) {
           setFailoverActive(true);
           const okSheet = await pullFromGoogleSheets(isInitial);
