@@ -893,7 +893,7 @@ export default function App() {
     }
 
     async function pullFromCloud(isInitial = false) {
-      if (!isInitial && Date.now() - lastLocalMutationAtRef.current < 1500) return;
+      if (!isInitial && Date.now() - lastLocalMutationAtRef.current < 5000) return;
       hasHydratedCloudRef.current = true;
       if (!hasSupabase) {
         const okSheet = await pullFromGoogleSheets(isInitial);
@@ -923,9 +923,9 @@ export default function App() {
         if (cancelled) return;
 
         if (Array.isArray(rows) && rows.length > 0 && rows[0]?.payload) {
-  const incomingRev = Number(rows[0].revision) || 1;
-  if (isInitial || incomingRev >= cloudRevisionRef.current) {
-    cloudRevisionRef.current = incomingRev;
+          const incomingRev = Number(rows[0].revision) || 1;
+          if (isInitial || incomingRev > cloudRevisionRef.current) {
+            cloudRevisionRef.current = Math.max(cloudRevisionRef.current, incomingRev);
     const cloudData = rows[0].payload;
     suppressCloudPushRef.current = true;
     if (cloudData.registry) setRegistry(cloudData.registry);
