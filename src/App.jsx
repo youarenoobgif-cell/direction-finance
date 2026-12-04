@@ -893,7 +893,7 @@ export default function App() {
     }
 
     async function pullFromCloud(isInitial = false) {
-      if (!isInitial && Date.now() - lastLocalMutationAtRef.current < 15000) return;
+      if (!isInitial && Date.now() - lastLocalMutationAtRef.current < 1500) return;
       hasHydratedCloudRef.current = true;
       if (!hasSupabase) {
         const okSheet = await pullFromGoogleSheets(isInitial);
@@ -979,10 +979,17 @@ export default function App() {
     }
 
     pullFromCloud(true);
-    const pollInterval = setInterval(() => pullFromCloud(false), 12000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') pullFromCloud(false);
+    };
+    window.addEventListener('focus', onVisible);
+    document.addEventListener('visibilitychange', onVisible);
+    const pollInterval = setInterval(() => pullFromCloud(false), 2000);
     return () => {
       cancelled = true;
       clearInterval(pollInterval);
+      window.removeEventListener('focus', onVisible);
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, [cloudConfigObj, googleSheetUrl]);
 
